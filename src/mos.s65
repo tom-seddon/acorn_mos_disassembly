@@ -14362,6 +14362,8 @@ loop:
                 rts
                 .endblock
 
+ioUnusedSize=$ff00-*
+                .cerror *>$ff00,format("I/O area code overrun to: $%04x",*)
                 .fill $ff00-*
 
 ;-------------------------------------------------------------------------

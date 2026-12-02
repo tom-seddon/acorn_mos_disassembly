@@ -1,20 +1,18 @@
-Updated versions of Acorn MOS for Acorn's 8-bit Master series and
-derivatives. 
+New versions of Acorn MOS for Acorn's 8-bit Master series and
+derivatives, and a commented MOS disassembly.
 
 # new versions of the MOS
 
-There some **experimental** new versions of the MOS available, for use
-at your own risk. These can be used in an emulator, or programmed into
-a EPROM (or similar) and used in real hardware.
+[The refresh versions of MOS 3.20, MOS 3.50 and MOS
+5.10](./docs/refresh.md) cover Master 128, Master Compact and Olivetti
+PC128S. They include bug fixes, performance improvements and new
+features. These can be used in an emulator, or programmed into a EPROM
+(or similar) and used in real hardware.
 
-**All new versions of the MOS are experimental.** Should you actually
-use your 8-bit 1980s Acorn computer for anything important, please
-proceed with appropriate caution.
-
-[Refresh versions of MOS 3.20, MOS 3.50 and MOS
-5.10](./docs/refresh.md), cover Master 128, Master Compact and
-Olivetti PC128S, including bug fixes, performance improvements and new
-features.
+**These versions of the MOS are experimental.** I do use these in my
+own Master 128, as do others - but, should you actually use your 8-bit
+1980s Acorn computer for anything really important, please proceed
+with appropriate caution.
 
 [MOS 3.20(NT) and MOS 3.50(NT)](./docs/NT.md), for Master 128 only,
 have had the bare minimum of changes required to remove the Terminal

@@ -7089,7 +7089,7 @@ utilsUnusedSize=*-utilsUnusedBegin
 ; Default font
 ; ============
 LB900:
-                .cerror (<LB900)!=0,"font data must be page aligned"
+                .cerror LB900!=$b900,"font data must be at $b900"
                 ; CHR$32 -  
                 .byte %00000000
                 .byte %00000000

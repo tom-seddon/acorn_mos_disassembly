@@ -1,0 +1,14 @@
+[
+    {
+        "method":"config",
+        "params":{
+            "base_default_config":"Master Compact (MOS 5.10)",
+	    "os_rom":{
+		"contents":{
+		    "path":"build/510r/510r.bin"
+		},
+		"os_rom_type":"Compact"
+	    }
+        }
+    }
+]

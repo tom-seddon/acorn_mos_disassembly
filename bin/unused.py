@@ -23,7 +23,7 @@ def main(argv):
     ion=find(b'ioUnusedSize',optional=True)
 
     line='%s: %d (utils: %d; MOS: %d'%(os.path.splitext(os.path.basename(argv[0]))[0],
-                                       utilsn+mosn,
+                                       utilsn+mosn+(ion or 0),
                                        utilsn,
                                        mosn)
 

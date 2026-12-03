@@ -7296,6 +7296,8 @@ resetEntryPoint:                ;e364
 ;-------------------------------------------------------------------------
 
                 .if version==350
+; store in ACCCON, and make a copy in TEMPA - for use by code running
+; with TST=1, meaning ACCCON isn't readable.
 staTEMPAAndACCCON:
                 sta TEMPA
                 sta ACCCON
@@ -13292,31 +13294,38 @@ LF85D:
                 .endif
 
 ;-------------------------------------------------------------------------
-
                 .if version>=400
-LF8B4:
+; Clear sideways RAM banks.
+;
+; Entry: X = bank to start clearing (probably 7)
+;        (5.00+) A = $00
+; 
+clearSidewaysRAM:
                 jsr selectROMX
+
                 .if version==400
+                ; start clearing from $8000. Make sure A=0.
                 lda #$80
                 sta 1
                 stz 0
                 lda #0
                 .else
+                ; start clearing from $8000. Can assume A=0 on entry
                 ldy #$80
                 sty 1
                 stz 0
                 .endif
-                tay
+                tay                          ; Y=0
 LF8BE:
                 sta (0),y
                 iny
                 bne LF8BE
                 inc 1
-                bit 1
-                bvc LF8BE
-                dex
-                cpx #4
-                bcs LF8B4
+                bit 1                        ; V if 1=$C0 now
+                bvc LF8BE                    ; taken if address<$c000
+                dex                          ; next bank
+                cpx #4                       
+                bcs clearSidewaysRAM         ; taken if bank<4
                 jmp selectUtilsROM
                 .endif
 

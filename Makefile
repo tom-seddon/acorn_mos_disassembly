@@ -348,9 +348,10 @@ tom_laptop:
 
 .PHONY:tom_reset
 tom_reset: _CURL:=curl --no-progress-meter --fail-with-body --connect-timeout 0.25
+tom_reset: _VERSION:=5.10
 tom_reset:
 	$(_CURL) -G "http://localhost:48075/api-set-globals/*" --data-urlencode "read_path=$(CWD)"
-	$(_CURL) -G "http://localhost:48075/api" -H "Content-Type:application/json" --upload-file "tools/config.mos3.50r.json"
+	$(_CURL) -G "http://localhost:48075/api" -H "Content-Type:application/json" --upload-file "tools/config.mos$(_VERSION)r.json"
 
 .PHONY:tom_tube_transfer
 tom_tube_transfer: _CURL:=curl --no-progress-meter --fail-with-body --connect-timeout 0.25

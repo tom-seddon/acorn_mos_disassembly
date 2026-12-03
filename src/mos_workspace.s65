@@ -1944,7 +1944,7 @@ tubePowerOnDelayShift=4
 
                 .if refreshVersion
 defaults5: .block
-                .if version==350
+                .if version>=350
 noWipeSWR=1
                 .endif
                 .endblock

@@ -53,6 +53,8 @@
                 bne nonPowerOnReset
                 jsr resetCRTC
                 .if refreshVersion
+                ; TODO: isn't this redundant?! It was already done
+                ; above!
                 jsr selectUtilsROM
                 ldx #CMOSBytes.defaults5+cmosBytesOffset
                 jsr clearTSTAndReadRTCByte
@@ -62,7 +64,7 @@
                 ldx #7
 clearSidewaysRAMLoop:
                 jsr selectROMX
-                ldy #$80        ; ''
+                ldy #$80
                 sty 1
                 stz 0
                 tay
@@ -108,10 +110,10 @@ LFC5A:
                 iny
                 bne LFC5A
                 inc 1
-                ldy #$40        ; '@'
+                ldy #$40
                 sty $d00
                 ldy 1
-                cpy #$E0        ; ''
+                cpy #$E0
                 tay
                 bcc LFC5A
                 stx TEMPA
@@ -132,8 +134,14 @@ LFC5A:
                                              ; RAM
                 .else
                 bne nonPowerOnReset
+                .if refreshVersion
+                ldx #CMOSBytes.defaults5+cmosBytesOffset
+                jsr readRTCByte
+                and #CMOSBytes.defaults5.noWipeSWR
+                bne startClearRAM ; taken if *CONFIGURE NOSRWIPE
+                .endif
                 ldx #7
-                jsr LF8B4
+                jsr clearSidewaysRAM
                 .if version==400
                 lda #0
                 .else

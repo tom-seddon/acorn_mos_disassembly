@@ -117,18 +117,18 @@ you'll be waiting for the full period.)
 The delay is ignored when `*CONFIGURE NOTUBE`, and always applies to
 power-on reest only.
 
-## retain sideways RAM on power-on reset (3.50 only)
+## retain sideways RAM on power-on reset (3.50/5.10 only)
 
-MOS 3.50 erases sideways RAM if it detects a power-on reset. This is
-now configurable.
+MOS 3.50/5.10 erase sideways RAM if it detects a power-on reset. This
+is now configurable.
 
 `*CONFIGURE SRWIPE` (shown as `SRAM Wipe` in the `*STATUS` output),
 the default, will erase sideways RAM on a power-on reset. This is the
-Acorn MOS 3.50 behaviour.
+Acorn MOS 3.50/5.10 behaviour.
 
 `*CONFIGURE NOSRWIPE` (shown as `No SRAM Wipe` in the `*STATUS`
 output) will leave sideways RAM contents alone on a power-on reset -
-the behaviour for other Acorn MOS versions.
+the behaviour for Acorn MOS 3.20.
 
 ## workaround for MOS 3.50r issues with Z80 second processor
 
@@ -183,6 +183,7 @@ want.)
 * 3.50H, 5.10H: fix `*ROMS` producing bogus output (of one kind of
   another) if it encounters an EEPROM
 
+* 5.10H: add `SRWIPE`/`NOSRWIPE` configuration options
 ## G
 
 * All: fix `*ROMS` displaying spurious `Ignored` (particularly likely

@@ -13299,7 +13299,7 @@ LF85D:
 ;
 ; Entry: X = bank to start clearing (probably 7)
 ;        (5.00+) A = $00
-; 
+; Exit: Y = 0
 clearSidewaysRAM:
                 jsr selectROMX
 

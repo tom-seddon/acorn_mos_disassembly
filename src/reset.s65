@@ -89,7 +89,7 @@ clearSidewaysRAMBankLoop:
                 
                 .if refreshVersion   
 
-startClearRAM:                       
+startClearRAM:
                 ldy #$00             
                                      
                 .else                
@@ -141,7 +141,7 @@ LFC5A:
                 bne startClearRAM ; taken if *CONFIGURE NOSRWIPE
                 .endif
                 ldx #7
-                jsr clearSidewaysRAM
+                jsr clearSidewaysRAM ; Y=0 on exit
                 .if version==400
                 lda #0
                 .else
@@ -149,7 +149,14 @@ LFC5A:
                 .endif
                 .endif
 startClearRAM:
+                .if refreshVersion&&version>=500
+                ; if reached by the NOSRWIPE case,
+                ; A=CMOSBytes.defaults5.noWipeSWR, so TAY is no
+                ; good...
+                ldy #0
+                .else
                 tay             ;Y=0
+                .endif
 clearRAM:
                 tya             ;A=0
                 stz $01

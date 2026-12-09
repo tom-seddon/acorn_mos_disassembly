@@ -142,6 +142,20 @@ With ROM 15 as the language, and with no second processor or a 6502
 second processor, you'll get the standard OSCLI prompt, allowing you
 to reconfigure things.
 
+## improved `*CONFIGURE` defaults (3.50/5.10 only)
+
+The `*CONFIGURE` defaults (as applied if you power the machine on
+while holding `R`) have been tweaked. The default settings now
+include:
+
+- `NOTUBE` (3.50 only) - since some 2nd processors aren't very useful
+  without a boot disk
+- `NODIR` - to avoid ADFS getting stuck on boot
+- `DATA 5` - to match the OS 1.20 default of 8n1
+- `BAUD 7` - 9600 baud
+
+See the [full defaults listing](./config_defaults.md).
+
 # other notes
 
 - The new version number can be seen in the startup banner (if running
@@ -182,8 +196,9 @@ want.)
 
 * 3.50H, 5.10H: fix `*ROMS` producing bogus output (of one kind of
   another) if it encounters an EEPROM
-
 * 5.10H: add `SRWIPE`/`NOSRWIPE` configuration options
+* 3.50H, 5.10H: improve `*CONFIGURE` defaults
+
 ## G
 
 * All: fix `*ROMS` displaying spurious `Ignored` (particularly likely

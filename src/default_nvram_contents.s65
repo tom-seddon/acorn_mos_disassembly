@@ -26,7 +26,13 @@
                 .byte $FF       ; insertedROMs 0-7
 
 ; editROMByte
-                .if version>=500
+                .if refreshVersion
+                ; - Descriptive mode
+                ; - Tab width of 8
+                ; - Insert mode
+                ; - Don't display RETURNs
+                .byte $15
+                .elsif version>=500
                 .byte $00
                 .else
                 .byte $15
@@ -36,7 +42,11 @@
                 .byte 0
 
 ; defaults0
-                .if version>=511||olivetti
+                .if refreshVersion
+                ; - MODE 135
+                ; - *TV255,1
+                .byte 7<<CMOSBytes.defaults0.modeShift|CMOSBytes.defaults0.shadowMask|7<<CMOSBytes.defaults0.tvShift|CMOSBytes.defaults0.interlaceMask
+                .elsif version>=511||olivetti
                 .byte 1<<CMOSBytes.defaults0.modeShift|CMOSBytes.defaults0.shadowMask|CMOSBytes.defaults0.interlaceMask|7<<CMOSBytes.defaults0.tvShift
                 .elsif version>=500
                 .byte 7<<CMOSBytes.defaults0.modeShift|CMOSBytes.defaults0.interlaceMask|7<<CMOSBytes.defaults0.tvShift
@@ -45,14 +55,23 @@
                 .endif
 
 ; defaults1
-                .if version>=500
+                .if refreshVersion
+                ; - FDRIVE 0
+                ; - SHCAPS
+                ; - NODIR
+                ; - HARD
+                .byte CMOSBytes.defaults1.shiftLockMask|CMOSBytes.defaults1.adfsLoadDirMask
+                .elsif version>=500
                 .byte 3<<CMOSBytes.defaults1.fdriveShift|CMOSBytes.defaults1.capsLockMask|CMOSBytes.defaults1.adfsLoadDirMask|CMOSBytes.defaults1.floppyDrive ; defaults1
                 .else
                 .byte CMOSBytes.defaults1.adfsLoadDirMask|CMOSBytes.defaults1.capsLockMask
                 .endif
 
 ; keyboardAutoRepeatDelay
-                .if version>=500
+                .if refreshVersion
+                ; DELAY 32
+                .byte 32
+                .elsif version>=500
                 .byte 32
                 .else
                 .byte $32
@@ -65,7 +84,13 @@
                 .byte $A
 
 ; defaults2
-                .if version>=500
+                .if refreshVersion
+                ; - PRINT 1 [parallel printer]
+                ; - BAUD 7 [9600] [stored as 6]
+                ; - NOIGNORE
+                ; - NOTUBE
+                .byte 1<<CMOSBytes.defaults2.fx5SettingShift|6<<CMOSBytes.defaults2.serialBaudRateIndexShift
+                .elsif version>=500
                 .byte 1<<CMOSBytes.defaults2.fx5SettingShift|3<<CMOSBytes.defaults2.serialBaudRateIndexShift
                 .elsif CFA3000
                 .byte 1<<CMOSBytes.defaults2.fx5SettingShift|6<<CMOSBytes.defaults2.serialBaudRateIndexShift ; defaults2
@@ -76,7 +101,14 @@
                 .endif
 
 ; defaults3
-                .if version>=500
+                .if refreshVersion
+                ; - LOUD
+                ; - INTUBE
+                ; - SCROLL
+                ; - NOBOOT
+                ; - DATA 5 [8n1]
+                .byte 5<<CMOSBytes.defaults3.serialDataFormatShift|CMOSBytes.defaults3.loudMask
+                .elsif version>=500
                 .byte 4<<CMOSBytes.defaults3.serialDataFormatShift
                 .else
                 .byte 4<<CMOSBytes.defaults3.serialDataFormatShift|CMOSBytes.defaults3.loudMask

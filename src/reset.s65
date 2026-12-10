@@ -261,9 +261,9 @@ LFCBF:
                 .endif
                 ldx #configureTable.mode.metadata-configureTable
                 .if version==350
-                jsr clearTSTAndReadConfigurationByte
+                jsr clearTSTAndReadConfigurationValue
                 .else
-                jsr readConfigurationByte
+                jsr readConfigurationValue
                 .endif
                 .else
                 jsr readDefaultMODE          ; Read configured MODE
@@ -459,9 +459,9 @@ gotKeyboardStatusByte:
                 .if useTableDrivenConfigure
                 ldx #configureTable.print.metadata-configureTable
                 .if version==350
-                jsr clearTSTAndReadConfigurationByte
+                jsr clearTSTAndReadConfigurationValue
                 .else
-                jsr readConfigurationByte
+                jsr readConfigurationValue
                 .endif
                 .else
                 jsr readDefaultFX5Settings
@@ -476,9 +476,9 @@ L8196:
                 .if useTableDrivenConfigure
                 ldx #configureTable.data.metadata-configureTable
                 .if version==350
-                jsr clearTSTAndReadConfigurationByte
+                jsr clearTSTAndReadConfigurationValue
                 .else
-                jsr readConfigurationByte
+                jsr readConfigurationValue
                 .endif
                 .else
                 jsr readDefaultSerialDataFormat
@@ -603,9 +603,9 @@ L81DD:
                 .if useTableDrivenConfigure
                 ldx #configureTable.baud.metadata-configureTable
                 .if version==350
-                jsr clearTSTAndReadConfigurationByte
+                jsr clearTSTAndReadConfigurationValue
                 .else
-                jsr readConfigurationByte
+                jsr readConfigurationValue
                 .endif
                 .else
                 jsr readDefaultSerialBaudRateIndex

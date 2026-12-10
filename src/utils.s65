@@ -2095,7 +2095,7 @@ starCommandThroughOSBYTE:
                 jsr parseNumberFromString
                 bcc badCommandError93E2
                 stx $E5
-                jsr LF30A
+                jsr skipSpacesAndCheckForCommaInStringInput
                 beq L9412
                 jsr parseNumberFromString
                 bcc badCommandError93E2

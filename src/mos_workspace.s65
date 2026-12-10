@@ -1769,6 +1769,16 @@ UtilsHELPWorkspace: .struct
 tablePtr: .fill 2
                 .endstruct
 
+                .if useTableDrivenConfigure
+ConfigureWorkspace: .struct
+                ; These values overlap the OSCLI workspace, as used by
+                ; the findCommand call that the configure stuff also
+                ; makes.
+value: .fill 1
+mask: .fill 1
+                .endstruct
+                .endif
+
                 ; TODO - tediously verbose names. Acronyms work well
                 ; enough for the VDU variables. Do the same thing
                 ; here.
@@ -1780,6 +1790,9 @@ parseFileNameFSWorkspace: .dstruct ParseFileNameFSWorkspace
 oscliWorkspace: .dstruct OSCLIWorkspace
 starROMSWorkspace: .dstruct StarROMSWorkspace
 utilsHELPWorkspace: .dstruct UtilsHELPWorkspace
+                .if useTableDrivenConfigure
+configureWorkspace: .dstruct ConfigureWorkspace
+                .endif
                 .endunion
                 .endvirtual
 

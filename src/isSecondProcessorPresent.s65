@@ -53,7 +53,7 @@ timedIsSecondProcessorPresent: .proc
 
                 ; Get Tube power on delay
                 ldx #configureTable.tubeWait.metadata-configureTable
-                jsr readConfigurationByte
+                jsr readConfigurationValue
                 cmp #$00
                 beq isSecondProcessorPresent2 ; taken if 0 - test once
                 sta tubePowerOnDelayCounter2

@@ -244,7 +244,7 @@ bcsBadCommandError8911:
                 asl a                   ;make space for interlace flag
                 sta $B1
                 ldx #$00
-                jsr LF30A
+                jsr skipSpacesAndCheckForCommaInStringInput
                 beq +                  ;taken if only 1 value supplied
                 jsr parseSingle1BitNumberFromCommandLine ;get interlace flag
                 tax                          ;X=interlace flag

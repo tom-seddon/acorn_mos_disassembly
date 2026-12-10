@@ -7436,7 +7436,7 @@ bootConfiguredFS:
                 jsr selectUtilsROM
                 .if useTableDrivenConfigure
                 ldx #configureTable.file.metadata-configureTable
-                jsr readConfigurationByte
+                jsr readConfigurationValue
                 .else
                 phy
                 jsr readDefaultROMs
@@ -7535,7 +7535,7 @@ LE4BB:
                 jsr selectUtilsROM     ; Page in ROM 15 - UTILS ROM
                 .if useTableDrivenConfigure
                 ldx #configureTable.lang.metadata-configureTable
-                jsr readConfigurationByte
+                jsr readConfigurationValue
                 .else
                 jsr readDefaultLanguageROM        ; Read configured LANG
                 .endif
@@ -11885,7 +11885,7 @@ checkForCR:
 
 LF308:
                 bcc skipSpacesAndCheckForCRInStringInput
-LF30A:
+skipSpacesAndCheckForCommaInStringInput:
                 jsr skipSpacesAndCheckForCRInStringInput
                 cmp #','
                 bne checkForCR

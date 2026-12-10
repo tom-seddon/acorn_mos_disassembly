@@ -43,10 +43,10 @@ Sbyte2: .macro value,value350
                 ; The possible range is 1-16. A bit wasteful as bytes
                 ; 1-4 are set by ANFS. Though perhaps the original
                 ; intention was for the MOS to manage them.
-metadataRTCByteIndexOffset=cmosBytesOffset+CMOSBytes.fileServerStationNumber
+metadataRTCByteIndexOffset=CMOSBytes.fileServerStationNumber
                 .else
                 ; The possible range is 5-20.
-metadataRTCByteIndexOffset=cmosBytesOffset+CMOSBytes.defaultROMs
+metadataRTCByteIndexOffset=CMOSBytes.defaultROMs
                 .endif
 
                 ; Entry conditions to the routine:
@@ -105,37 +105,39 @@ maskWidth=countLS0s(~unshiftedMask)
 highIndexItemMetadataOffsetsList:=[]
                 .endif
 
-; TODO: the naming and the constants need some work here! rtcByteIndex
-; is an index into CMOS RAM. This stuff is all super unclear.
+; cmosByteIndex is an index into CMOS RAM - i.e., one of the values
+; from the CMOSBytes struct.
+;
+; (this naming does need a pass.)
 
-itemMetadata: .macro topMask,rtcByteIndex,mask,matchValue,n1
+itemMetadata: .macro topMask,cmosByteIndex,mask,matchValue,n1
 
                 .cerror *<configureTable||*>=configureTable+size(configureTable),"itemMetadata is only valid as part of configureTable"
 
 indexOffset:=metadataRTCByteIndexOffset
 
-                .cerror (\rtcByteIndex)<indexOffset-cmosBytesOffset
+                .cerror (\cmosByteIndex)<indexOffset
                 .if refreshVersion
-                .if (\rtcByteIndex)>=indexOffset+16-cmosBytesOffset
+                .if (\cmosByteIndex)>=indexOffset+16
 indexOffset:=indexOffset+16
 highIndexItemMetadataOffsetsList..=[*-configureTable]
                 .endif
                 .endif
-                .cerror (\rtcByteIndex)>=indexOffset+16-cmosBytesOffset
-                .cerror (\rtcByteIndex)>=30+cmosBytesOffset,"MOS CMOS bytes must not run into the user area"
+                .cerror (\cmosByteIndex)>=indexOffset+16
+                .cerror (\cmosByteIndex)>=30
                 .cerror !((\matchValue)>=0&&(\matchValue)<8)
                 .cerror (\mask)<0||(\mask)>256,format("Bad mask: $%02x",\mask)
 
 info: .itemMaskInfo (\mask)
 
                 .byte (\topMask)|((info.maskWidth-1)<<3)|(\matchValue)
-                .byte ((\n1)?$80:$00)|((\rtcByteIndex-(indexOffset-cmosBytesOffset))<<3)|info.shift
+                .byte ((\n1)?$80:$00)|((\cmosByteIndex-(indexOffset))<<3)|info.shift
                 .endmacro
 
-itemWithMetadata: .macro name,rtcByteIndex,mask,matchValue,n1
+itemWithMetadata: .macro name,cmosByteIndex,mask,matchValue,n1
                 .text (\name)
 metadata:
-                .itemMetadata $c0,(\rtcByteIndex),(\mask),(\matchValue),(\n1)
+                .itemMetadata $c0,(\cmosByteIndex),(\mask),(\matchValue),(\n1)
                 .endmacro
 
 ;-------------------------------------------------------------------------
@@ -197,7 +199,6 @@ srWipe: .itemWithMetadata "SRWipe",CMOSBytes.defaults5,CMOSBytes.defaults5.noWip
                 .endif
                 .if refreshVersion&&includeTubeSupport
 tubeWait: .itemWithMetadata "TubeWait",CMOSBytes.defaults4,CMOSBytes.defaults4.tubePowerOnDelayMask<<CMOSBytes.defaults4.tubePowerOnDelayShift,0,true
-                ; .itemWithAddress "TubeWait",handleTubeDelay
                 .endif
                 .if version>=500
                 .itemWithMetadata "Proportional",CMOSBytes.joystick,CMOSBytes.joystick.isSwitchedMask,0,false   ; Smooth proportional mode (b5=0)
@@ -296,112 +297,124 @@ starCONFIGUREOrStarSTATUS:
                 sta oscliWorkspace.tablePtr+0
                 lda #>configureTable
                 sta oscliWorkspace.tablePtr+1
+
+                ; 
                 ldx #$FF
                 jsr skipSpacesAndCheckForCRInStringInput
-                bne L886C
+                bne L886C       ; taken if not CR - there's a topic
+
+                ; No topic supplied. Skip first table byte.
+                ; findCommand will treat this as matching the first
+                ; entry, and end up calling
+                ; printConfigureOrStatusHeader.
                 jsr fetchCommandTableByte
 
 L886C:
                 bit valueFF ; V=1 to indicate 2-byte metadata
-                jsr findCommand
-                bcs foundCONFIGOrSTATUSTopic
-                plp
-                jsr unknownCONFIGOrStatus
-                bne jmpBadCommandError8B68
+                jsr findCommand ; find entry for topic
+                bcs foundCONFIGOrSTATUSTopic ; taken if found
+                plp                          ; restore original
+                jsr unknownCONFIGOrStatus    ; pass to sideways ROMs...
+                bne jmpBadCommandError8B68   ; taken if not claimed
                 rts
 
-;-------------------------------------------------------------------------
-
 foundCONFIGOrSTATUSTopic:
-                jsr skipSpacesAndCheckForCRInStringInput
+                jsr skipSpacesAndCheckForCRInStringInput ; skip past
+                                                         ; topic name
                 plp
-                bvc L8884
-                jsr ensureCommandLineTailEmpty
-
-;-------------------------------------------------------------------------
-
-L8884:
+                bvc L8884       ; taken if *CONFIGURE
+                jsr ensureCommandLineTailEmpty ; for *STATUS, topic must be the only thing on the command line
+                .cerror *!=L8884
+                
+L8884: .block
                 lda configureTable,x
                 bit #$40
-                bne L8895       ;taken if V0 clear
-                pha
-                lda configureTable+1,x
-                pha
+                bne L8895       ;taken if V0 set
+                ; metadata is a routine address
+                pha             ; push routine LSB
+                lda configureTable+1,x ; fetch routine MSB
+                pha                    ; push routine MSB
                 lda (stringInputBufferAddress),y
                 eor #$D         ;A=0 Z=1 if command line tail is empty
                 rts             ;call routine, in effect
 
-;-------------------------------------------------------------------------
-
 L8895:
-                and #7
+                and #7          ; extract Value
+
+                ; set N flag based on N1, preserving A, V, and C
                 .if !refreshVersion&&version<500
                 dec configureTable+1,x
                 .else
                 inc configureTable+1,x
                 .endif
-                bvs L88D9
-                bcs print1NumberHelp
-                bmi L88A5
+                bvs L88D9       ; taken if *STATUS
+                bcs maybePrint1NumberHelp ; if C=1, maybe print " <D>"
+                bmi L88A5            ; if N1 set, 
                 jsr ensureCommandLineTailEmpty
                 bra jmpSetConfigurationBitfield
-
+                .endblock
+                
 ;-------------------------------------------------------------------------
 
-L88A5:
-                phx
-                jsr L89B5
-                plx
-                cpx #7
-                bne L88B4
-                tay
-                bne L88B3
-                lda #7
+L88A5: .block
+                phx             ; save configureTable offset
+                jsr parseSingleNumberFromCommandLine       ; 
+                plx             ; restore configureTable offset
 
-L88B3:
-                dec a
+checkForBaudBodge:
+                ; BAUD bodge. If the value is 0, treat it as 7. (See
+                ; MasRef C.5-3.)
+                cpx #configureTable.baud.metadata-configureTable
+                bne checkForModeBodge ; taken if not the BAUD option
+                tay             ; test value
+                bne +           ; taken if non-zero
+                lda #7          ; replace with 7 if it was zero
++
+                dec a           ; -1 to put in the 0-7 range
 
-L88B4:
+checkForModeBodge:
                 cpx #configureTable.mode.metadata-configureTable
-                bne L88C1
-                bit #$78
-                bne jmpBadCommandError8B68
-                tay
-                bpl L88C1
-                eor #$88
+                bne gotValue       ; taken if not the MODE option
 
-L88C1:
+                ; turn valid MODE (bits 0-2 are MODE, bit 7 is shadow
+                ; flag: so 0-7, 128-135) into a 4-bit value (bits 0-2
+                ; are MODE, bit 3 is shadow flag).
+                bit #%01111000
+                bne jmpBadCommandError8B68 ; taken if not 0-7 or 128-135
+                tay                        ; test value
+                bpl gotValue               ; taken if 0-7
+                eor #%10001000             ; turn 128-135 into 8-15
+
+gotValue:
                 jsr getMaskCount
                 cmp maskByBitCount,y
                 beq jmpSetConfigurationBitfield
                 bcs jmpBadCommandError8B68
-
+                .cerror *!=jmpSetConfigurationBitfield
+                .endblock
 
 jmpSetConfigurationBitfield:
                 jmp setConfigurationBitfield
-
+                
 ;-------------------------------------------------------------------------
 
-print1NumberHelp:
-                bpl L88D8
-print1NumberHelp2: ; haven't quite figured out the logic for this yet
+maybePrint1NumberHelp:
+                bpl +
                 jsr alwaysPrintFollowingMessage
                 .text "<D>",13,0
-L88D8:
++
                 rts
-
-;-------------------------------------------------------------------------
 
 L88D9:
                 bmi printDecimalConfigurationByte
                 lda configureTable+1,x
                 clc
-                jmp L8ADA
+                jmp printConfigureData
 
 ;-------------------------------------------------------------------------
 
 printDecimalConfigurationByte:
-                jsr readConfigurationByte
+                jsr readConfigurationValue
 
 printDecimalByteAThenNewLine:
                 jsr printDecimalByteA
@@ -426,26 +439,26 @@ jmpBadCommandError8B68:
 ; NVRAM byte updated appropriately
 
 setConfigurationBitfield: .block;L88EE: .block
-                sta $B0         ;save value
+                sta configureWorkspace.value
                 jsr getMaskCount ; get mask bit count in Y
                 lda maskByBitCount,y ; get appropriate bit mask
                 jsr getShiftCount    ; get shift count in Y
                 bra shift            ; start shifting as required
 shiftLoop:
                 asl a           ;shift mask
-                asl $B0         ;shift value
+                asl configureWorkspace.value ;shift value
 
 shift:
                 dey
                 bpl shiftLoop
 
-                ; A = shifted mask, ?$B0=shifted value
-                sta $B1         ;store shifted mask
+                ; A = shifted mask, ?configureWorkspace.value=shifted value
+                sta configureWorkspace.mask ;store shifted mask
                 jsr getRTCByteIndex ; get actual RTC byte index in X
                 jsr readRTCByte ;get previous value
-                ora $B1         ;set all field's bits to 1
-                eor $B1         ;set all field's bits to 0
-                ora $B0         ;insert field's value
+                ora configureWorkspace.mask ;set all field's bits to 1
+                eor configureWorkspace.mask ;set all field's bits to 0
+                ora configureWorkspace.value ;insert field's value
                 tay             ;Y=byte to write
                 .endblock
                 
@@ -457,25 +470,21 @@ jmpWriteRTCByte:
 handlePrinterIgnoreChar:
                 bvs printDefaultPrinterIgnoreChar ;taken if *STATUS
                 bcs print1OptionalNumberHelp
-                beq L8927
-                jsr L89B5
+                beq resetPrinterIgnoreCharValue
+                jsr parseSingleNumberFromCommandLine
                 phx
                 lda #0
-                jsr L8929
+                jsr setPrinterIgnoreCharValue
                 ply
                 ldx #CMOSBytes.printerIgnoreChar+cmosBytesOffset
                 bra jmpWriteRTCByte
 
-;-------------------------------------------------------------------------
-
-L8927:
+resetPrinterIgnoreCharValue:
                 lda #1
-L8929:
+setPrinterIgnoreCharValue:
                 ldx #configureTable.printerIgnoreCharMetadata-configureTable
-L892B:
+braJmpSetConfigurationBitfield:
                 bra jmpSetConfigurationBitfield
-
-;-------------------------------------------------------------------------
 
 printDefaultPrinterIgnoreChar:
                 jsr readUsePrinterIgnoreChar
@@ -484,12 +493,10 @@ printDefaultPrinterIgnoreChar:
                 .text "No Ignore",13,0
                 rts
 
-;-------------------------------------------------------------------------
-
 gotPrinterIgnoreChar:
                 ldx #CMOSBytes.printerIgnoreChar+cmosBytesOffset
                 jsr readRTCByte
-L8946:
+braPrintDecimalByteAThenNewLine:
                 bra printDecimalByteAThenNewLine
 
 ;-------------------------------------------------------------------------
@@ -520,51 +527,44 @@ bneBadCommandError:
 ;-------------------------------------------------------------------------
 
 handleTV:
-                bvs L8996
-                bcs printTVHelp
-                beq L8992
-                jsr parseNumberFromString
-                bcc bccBadCommandError
-                cpx #$FC
-                bcs L8978
-                cpx #4
-                bcs bcsBadCommandError
-
-L8978:
-                txa
-                asl a
-                sta $B1
-                ldx #0
-                jsr LF30A
-                beq L898B
-                jsr L89B5
-                cmp #2
-                bcs bcsBadCommandError
-                tax
-
-L898B:
-                txa
-                ora $B1
-
-L898E:
+                bvs printTVStatus ; taken if *STATUS
+                bcs printTVHelp   ; taken if printing *CONFIGURE help
+                beq resetTVConfigurationValue ; taken if nothing on command line
+                jsr parseNumberFromString ; parse *TV offset value
+                bcc bccBadCommandError    ; taken if error
+                cpx #$FC                  ; check for 3-bit signed min
+                bcs +       ; taken if in range
+                cpx #4          ; check for 3-bit signed max
+                bcs bcsBadCommandError ; taken if out of range
++
+                txa             ; A=offset
+                asl a    ; shift to its correct place in the bit field
+                sta configureWorkspace.mask ; store that
+                ldx #0          ; assume interlace on if not specified
+                jsr skipSpacesAndCheckForCommaInStringInput
+                beq +           ; taken if CR detected
+                jsr parseSingleNumberFromCommandLine ; parse interlace flag
+                cmp #2                               ; 
+                bcs bcsBadCommandError ; taken if out of range - must be 0 or 1
+                tax                                  ; X=interlace flag
++
+                txa             ; A=interlace flag
+                ora configureWorkspace.mask ; form full *TV configure value
+setTVConfigurationValue:
                 ldx #configureTable.tvMetadata-configureTable
-                bra L892B
+                bra braJmpSetConfigurationBitfield
 
-;-------------------------------------------------------------------------
-
-L8992:
+resetTVConfigurationValue:
                 lda #0
-                bra L898E
+                bra setTVConfigurationValue
 
-;-------------------------------------------------------------------------
-
-L8996:
-                jsr readDefaultTVSettings
-                jsr printDecimalByteY
+printTVStatus:
+                jsr readDefaultTVSettings ; get Y=offset, X=interlace
+                jsr printDecimalByteY     ; print the offset value
                 lda #','
                 jsr OSWRCH
-                txa
-                bra L8946
+                txa             ; X=interlace
+                bra braPrintDecimalByteAThenNewLine ; print interlace
 
 ;-------------------------------------------------------------------------
 
@@ -574,20 +574,24 @@ printTVHelp:
                 rts
 
 ;-------------------------------------------------------------------------
+;
+; Parse single mandatory *CONFIGURE number from command line. If
+; error, issue Bad command.
+;
+; Exit: A = value read
 
-L89B5:
+parseSingleNumberFromCommandLine:
                 jsr parseNumberFromString
                 bcc bccBadCommandError
                 txa
                 bra ensureCommandLineTailEmpty
 
-
 ;-------------------------------------------------------------------------
 
 printConfigureOrStatusHeader: .block
-                bne bneBadCommandError
-                php
-                phy
+                bne bneBadCommandError ; taken if something on command line
+                php                    ; save flags
+                phy                    ; save command line offset
                 jsr alwaysPrintFollowingMessage
                 .text "Configuration ",0
                 bvs printStatusHeader ;taken if *STATUS
@@ -598,8 +602,8 @@ printStatusHeader:
                 jsr alwaysPrintFollowingMessage
                 .text "status:",13,0
 printItems:
-                sec
-                jsr L8ADA
+                sec             ; 
+                jsr printConfigureData
                 ply
                 plp
                 php
@@ -618,7 +622,7 @@ done:
                 
 ;-------------------------------------------------------------------------
 ;
-; Read configuration byte, given offset of metadata in the configure
+; Read configuration value, given offset of metadata in the configure
 ; table.
 ;
 ; Entry:
@@ -632,10 +636,10 @@ done:
 ; Preserves: X/Y/P
 
                 .if version==350
-clearTSTAndReadConfigurationByte:
+clearTSTAndReadConfigurationValue:
                 jsr withTSTClear
                 .endif
-readConfigurationByte: .block
+readConfigurationValue: .block
                 php
                 phy
                 phx
@@ -644,8 +648,6 @@ readConfigurationByte: .block
                 plx
                 jsr getShiftCount
                 bra shift
-
-;-------------------------------------------------------------------------
 
 shiftLoop:
                 lsr a
@@ -656,11 +658,14 @@ shift:
                 
                 jsr getMaskCount
                 and maskByBitCount,y
-                cpx #configureTable.baud.metadata-configureTable
-                bne gotMaskedByte
-                inc a
 
-gotMaskedByte:
+                ; if retrieving the BAUD value, rearrange things so
+                ; that the values are 1-8.
+                cpx #configureTable.baud.metadata-configureTable ; is this BAUD?
+                bne checkForModeReadBodge ; taken if not BAUD
+                inc a    ; it is BAUD... adjust the value so it's 1-8
+
+checkForModeReadBodge:
                 ; If retrieving the MODE value, rearrange things so
                 ; the shadow modes are 128-135.
                 cpx #configureTable.mode.metadata-configureTable
@@ -762,8 +767,9 @@ rts8ACD:
 ;
 ; A = byte fetched
 ; oscliWorkspace.tablePtr; incremented
+; X incremented
 ; 
-; Preserves: X/Y/C/V
+; Preserves: Y/C/V
 
 fetchCommandTableByte:
                 inx
@@ -783,12 +789,18 @@ L8AD8:
 ;
 ; Entry:
 ;
-; C = ???
+; C=0 to print values; C=1 to print help
 ;
 ; V=0 if *CONFIGURE; V=1 if *STATUS
 ; 
-L8ADA: .block
+printConfigureData: .block
                 pha
+
+                ; Y=current item
+                ; X=current item-1
+                ; 
+                ; Point both at start of interesting part table,
+                ; skipping the "." entry.
                 ldy #configureTable.baud-configureTable
                 ldx #(configureTable.baud-configureTable)-1
 
@@ -807,28 +819,33 @@ loop:
                 lda configureTable+1,x ;A = metadata byte 1
                 bmi L8AFD              ;taken if N1 set
 
-                jsr readConfigurationByte ;Read the actual value
+                jsr readConfigurationValue ;Read the actual value
                 eor configureTable,x      ;eor with MatchValue
                 and #7                    ;A=0 if value matches MatchValue
                 bne next                  ;taken if value isn't MatchValue
                 dec a                     ;A=$ff
 
 L8AFD:
-                bcs L8B08       ;
-                bpl next        ;
+                bcs L8B08       ;???
+
+                ; not taken if V0 was clear. Taken if N1 was set or
+                ; value==MatchValue
+                bpl next      
                 pla
                 pha
                 eor configureTable+1,x
                 bne next
 
 L8B08:
-                php
-                phx
-                bvc printOrdinaryItem
+                php             ; save P
+                phx             ; save table X
+                bvc printOrdinaryItem ; taken if *CONFIGURE
+
+                ; it's *STATUS.
                 cpy #configureTable.ignore-configureTable
-                bne printOrdinaryItem
-                jsr readUsePrinterIgnoreChar
-                bcs L8B30
+                bne printOrdinaryItem ; taken if not the IGNORE option
+                jsr readUsePrinterIgnoreChar ; get the ignore char
+                bcs L8B30                    ; taken if no ignore char
 
 printOrdinaryItem:
                 .if refreshVersion
@@ -836,10 +853,10 @@ printOrdinaryItem:
                 .else
                 ldx #9
                 .endif
-                jsr printConfigureTableString
-                and #$40
+                jsr printConfigureTableString ; 
+                and #$40                      ; A=metadata byte 0
                 beq printSpaces       ;taken if V0 clear
-                lda configureTable+1,y
+                lda configureTable+1,y ; A=metadata byte 1
                 bmi printSpaces ;taken if N1 set
 
                 ; V0 set, N1 clear = newline and next item
@@ -855,10 +872,11 @@ printSpaces:
                 bpl printSpacesLoop
 
 L8B30:
-                plx
-                plp
-                php
-                phx
+                ; reinstate old P, leaving stack X+P on stack
+                plx             ; restore table X
+                plp             ; restore P
+                php             ; save P
+                phx             ; save table X
                 jsr L8884
 
 next2:
@@ -867,9 +885,9 @@ next2:
 
 next:
                 inx             ;point X just before next item
-                txa
+                txa             
                 tay
-                iny             ;point Y at next item
+                iny             ;Y=X+1
                 bra loop
 
 done:
@@ -922,7 +940,7 @@ printConfigureTableChar:
                 bne printConfigureTableString
 
                 .if refreshVersion
-                bvc printConfigureTableString ; taken if *CONFIGUER
+                bvc printConfigureTableString ; taken if *CONFIGURE
                 .endif
                 ; if char case changed, but it wasn't the end of the
                 ; string, pop a space in.
@@ -956,7 +974,6 @@ printConfigureTableString:
                 lda configureTable,y
                 bpl printConfigureTableStringLoop
                 rts
-
 
 ;-------------------------------------------------------------------------
 ;
@@ -1050,7 +1067,9 @@ addOffset:
                 clc
                 .endif
                 .endif
-                adc #metadataRTCByteIndexOffset
+                ; this is the actual RTC byte index, so include the
+                ; CMOS bytes offset in the value.
+                adc #cmosBytesOffset+metadataRTCByteIndexOffset
                 tax
                 rts
                 .endproc
@@ -1191,23 +1210,31 @@ L8BD4:
                 rts
 
 ;-------------------------------------------------------------------------
-
+;
+; Read default *TV settings.
+;
+; (The result is completely the wrong way round for the relevant
+; OSBYTE call.)
+;
+; Exit: Y = offset
+;       X = interlace
+                
                 .if version==350
 clearTSTAndReadDefaultTVSettings
                 jsr withTSTClear
                 .endif
 readDefaultTVSettings:
                 ldx #configureTable.tvMetadata-configureTable
-                jsr readConfigurationByte
-                lsr a
-                bit #%00000100
-                beq L8BE2
-                ora #%11111100
-L8BE2:
-                tay
+                jsr readConfigurationValue
+                lsr a           ; C=interlace bit
+                bit #%00000100  ; test sign of offset
+                beq +           ; taken if positive value
+                ora #%11111100  ; sign extend to 8 bits
++
+                tay             ; Y=offset
                 lda #0
-                rol a
-                tax
+                rol a           ; A=interlace
+                tax             ; X=interlace
                 rts
 
 ;-------------------------------------------------------------------------

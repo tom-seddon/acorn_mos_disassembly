@@ -15,49 +15,57 @@ Sbyte2: .macro value,value350
                 ; |X  |V0 |MaskCount  |Value      |
                 ; +---+---+---+---+---+---+---+---+
 
-                ; X is unused - it's generally set in the configure
-                ; table, so that the names can be terminated by a byte
-                ; with bit 7 set.
-                ; 
-                ; If V0 is clear, this field is actually the address
-                ; of a routine.
-                ; 
-                ; Value is the value for the bitfield when this option
-                ; is in effect.
-                ;
-                ; MaskCount 
-                ;
-
                 ; +1
                 
                 ;   7   6   5   4   3   2   1   0
                 ; +---+---+---+---+---+---+---+---+
-                ; |N1 |RTCByteIndex   |ShiftCount |
+                ; |N1 |Offset         |ShiftCount |
                 ; +---+---+---+---+---+---+---+---+
+
+                ; X is unused - it's generally set in the configure
+                ; table, so that the names can be terminated by a byte
+                ; with bit 7 set.
+                ; 
+                ; If V0 is set, the metadata holds a bitfield
+                ; description, as follows; if clear, all 16 bits are
+                ; the big-endian address of a routine, discussed
+                ; below.
+                ; 
+                ; Value is the value for the bitfield when this option
+                ; is in effect.
                 ;
                 ; N1 is set if this is a value (e.g., FILE) rather
                 ; than a simple flag (e.g., TUBE).
                 ; 
-                ; The RTC byte indexes in the table are actually
-                ; offset.
+                ; The offsets in the table are actually themselves
+                ; offset. Add metadataRTCByteIndexOffset to form the
+                ; actual CMOSBytes index to use.
+
                 .if !refreshVersion&&version<500
-                ; The possible range is 1-16. A bit wasteful as bytes
-                ; 1-4 are set by ANFS. Though perhaps the original
-                ; intention was for the MOS to manage them.
+                ; The possible range is 1-16 inclusive. A bit wasteful
+                ; as bytes 1-4 are set by ANFS. Though perhaps the
+                ; original intention was for the MOS to manage them.
 metadataRTCByteIndexOffset=CMOSBytes.fileServerStationNumber
                 .else
-                ; The possible range is 5-20.
+                ; The possible range is 5-20 inclusive.
 metadataRTCByteIndexOffset=CMOSBytes.defaultROMs
                 .endif
 
-                ; Entry conditions to the routine:
+                ; Entry conditions to the routine, in order it seems
+                ; they should be tested:
                 ;
-                ; V=1 to print value then newline
+                ; 1. V=1 means print value then newline (called as
+                ; part of *STATUS)
                 
-                ; C=1 to print help string
+                ; 2. C=1 means print help string (called as part of
+                ; *CONFIGURE with no arguments)
                 
-                ; Z=1 to reset value (not sure what the conditions are
-                ; for this)
+                ; 3. Z=1 indicates command line was empty - usually
+                ; treated as a request to reset the value
+
+                ; 4. (stringInputBufferAddress),y points to the
+                ; command line tail
+                
 itemWithAddress: .macro name,addr
                 .text \name
 metadata:
@@ -145,6 +153,7 @@ metadata:
 
 configureTable: .block
                 .itemWithAddress ".",printConfigureOrStatusHeader
+firstItem:
 baud: .itemWithMetadata "Baud",CMOSBytes.defaults2,CMOSBytes.defaults2.serialBaudRateIndexMask<<CMOSBytes.defaults2.serialBaudRateIndexShift,0,true
 boot: .itemWithMetadata "Boot",CMOSBytes.defaults3,CMOSBytes.defaults3.autoBootMask,1,false
                 .itemWithMetadata "Caps",CMOSBytes.defaults1,(CMOSBytes.defaults1.capsLockMask|CMOSBytes.defaults1.shiftLockMask|CMOSBytes.defaults1.noLockMask),4,false
@@ -803,8 +812,8 @@ printConfigureData: .block
                 ; 
                 ; Point both at start of interesting part table,
                 ; skipping the "." entry.
-                ldy #configureTable.baud-configureTable
-                ldx #(configureTable.baud-configureTable)-1
+                ldy #configureTable.firstItem-configureTable
+                ldx #(configureTable.firstItem-configureTable)-1
 
 loop:
                 inx

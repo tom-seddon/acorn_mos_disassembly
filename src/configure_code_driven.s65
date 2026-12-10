@@ -388,6 +388,7 @@ parseSingle1BitNumberFromCommandLine:
 ; exit:
 ;
 ; A = value
+; X = value
 ;
 ; N/Z set as per A
 ; 

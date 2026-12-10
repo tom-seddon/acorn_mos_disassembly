@@ -35,8 +35,9 @@ Sbyte2: .macro value,value350
                 ; |N1 |RTCByteIndex   |ShiftCount |
                 ; +---+---+---+---+---+---+---+---+
                 ;
-                ; N1 is tested when printing stuff. Search for "N1 set"
-
+                ; N1 is set if this is a value (e.g., FILE) rather
+                ; than a simple flag (e.g., TUBE).
+                ; 
                 ; The RTC byte indexes in the table are actually
                 ; offset.
                 .if !refreshVersion&&version<500
@@ -166,7 +167,7 @@ file: .itemWithMetadata "File",CMOSBytes.defaultROMs,$f<<CMOSBytes.defaultROMs.f
                 .if version<500
                 .itemWithMetadata "Hard",CMOSBytes.defaults1,CMOSBytes.defaults1.floppyDrive,0,false
                 .endif
-ignore: .itemWithAddress "Ignore",handlePrinterIgnoreChar
+ignore: .itemWithAddress "Ignore",handleIgnore
                 .if includeTubeSupport
 intube: .itemWithMetadata "InTube",CMOSBytes.defaults3,CMOSBytes.defaults3.extTubeMask,0,false
 lastInChar=intube+1
@@ -217,7 +218,7 @@ tubeWait: .itemWithMetadata "TubeWait",CMOSBytes.defaults4,CMOSBytes.defaults4.t
                 ; These aren't associated with any name; code loads
                 ; the offset so that it can reuse the generic metadata
                 ; handling routines.
-printerIgnoreCharMetadata:
+usePrinterIgnoreCharMetadata:
                 .if version<500
                 .itemMetadata $00,CMOSBytes.defaults2,CMOSBytes.defaults2.usePrinterIgnoreCharMask,0,false
                 .else
@@ -226,8 +227,6 @@ printerIgnoreCharMetadata:
                 .endif
 tvMetadata:
                 .itemMetadata $00,CMOSBytes.defaults0,CMOSBytes.defaults0.interlaceMask|(CMOSBytes.defaults0.tvMask<<CMOSBytes.defaults0.tvShift),0,false
-
-                .cerror *-configureTable>=256,"configureTable is too large"
 
                 
                 ; Text snippets.
@@ -243,6 +242,8 @@ ift:
 am_:
                 .text "AM ",$ff
                 .endif
+
+                .cerror *-configureTable>=256,"configureTable is too large"
 
                 ; Configure table ends. TODO: rearrange .endblock so
                 ; this is clearer - and follow through
@@ -312,29 +313,29 @@ starCONFIGUREOrStarSTATUS:
 L886C:
                 bit valueFF ; V=1 to indicate 2-byte metadata
                 jsr findCommand ; find entry for topic
-                bcs foundCONFIGOrSTATUSTopic ; taken if found
+                bcs foundConfigureOrStatusTopic ; taken if found
                 plp                          ; restore original
                 jsr unknownCONFIGOrStatus    ; pass to sideways ROMs...
                 bne jmpBadCommandError8B68   ; taken if not claimed
                 rts
 
-foundCONFIGOrSTATUSTopic:
+foundConfigureOrStatusTopic:
                 jsr skipSpacesAndCheckForCRInStringInput ; skip past
                                                          ; topic name
                 plp
-                bvc L8884       ; taken if *CONFIGURE
+                bvc printConfigureOrStatusValue       ; taken if *CONFIGURE
                 jsr ensureCommandLineTailEmpty ; for *STATUS, topic must be the only thing on the command line
-                .cerror *!=L8884
+                .cerror *!=printConfigureOrStatusValue
                 
-L8884: .block
-                lda configureTable,x
-                bit #$40
-                bne L8895       ;taken if V0 set
-                ; metadata is a routine address
+printConfigureOrStatusValue: .block
+                lda configureTable+0,x ; get metadata byte 0
+                bit #$40               ; extract V0
+                bne L8895       ;taken if item has metadata
+                ; item has address
                 pha             ; push routine LSB
                 lda configureTable+1,x ; fetch routine MSB
                 pha                    ; push routine MSB
-                lda (stringInputBufferAddress),y
+                lda (stringInputBufferAddress),y ; get command line tail 
                 eor #$D         ;A=0 Z=1 if command line tail is empty
                 rts             ;call routine, in effect
 
@@ -347,18 +348,16 @@ L8895:
                 .else
                 inc configureTable+1,x
                 .endif
-                bvs L88D9       ; taken if *STATUS
-                bcs maybePrint1NumberHelp ; if C=1, maybe print " <D>"
-                bmi L88A5            ; if N1 set, 
-                jsr ensureCommandLineTailEmpty
-                bra jmpSetConfigurationBitfield
-                .endblock
-                
-;-------------------------------------------------------------------------
+                bvs printStatus ; taken if *STATUS - print the value
+                bcs maybePrint1NumberHelp ; taken if *CONFIGURE help
+                ; it's *CONFIGURE, setting the value.
+                bmi handleConfigureValue            ; taken if value
+                jsr ensureCommandLineTailEmpty ; command line tail must be empty if flag
+                bra jmpSetConfigurationBitfield ; set the flag value
 
-L88A5: .block
+handleConfigureValue:
                 phx             ; save configureTable offset
-                jsr parseSingleNumberFromCommandLine       ; 
+                jsr parseSingleNumberFromCommandLine       ; get the value
                 plx             ; restore configureTable offset
 
 checkForBaudBodge:
@@ -376,9 +375,9 @@ checkForModeBodge:
                 cpx #configureTable.mode.metadata-configureTable
                 bne gotValue       ; taken if not the MODE option
 
-                ; turn valid MODE (bits 0-2 are MODE, bit 7 is shadow
-                ; flag: so 0-7, 128-135) into a 4-bit value (bits 0-2
-                ; are MODE, bit 3 is shadow flag).
+                ; MODE bodge. Turn valid MODE (bits 0-2 are MODE, bit
+                ; 7 is shadow flag: so 0-7, 128-135) into a 4-bit
+                ; value (bits 0-2 are MODE, bit 3 is shadow flag).
                 bit #%01111000
                 bne jmpBadCommandError8B68 ; taken if not 0-7 or 128-135
                 tay                        ; test value
@@ -405,10 +404,10 @@ maybePrint1NumberHelp:
 +
                 rts
 
-L88D9:
-                bmi printDecimalConfigurationByte
-                lda configureTable+1,x
-                clc
+printStatus:
+                bmi printDecimalConfigurationByte ; taken if N1 - value type
+                lda configureTable+1,x ; fetch byte index+shift
+                clc                    ; print value
                 jmp printConfigureData
 
 ;-------------------------------------------------------------------------
@@ -466,38 +465,40 @@ jmpWriteRTCByte:
                 jmp writeRTCByte
 
 ;-------------------------------------------------------------------------
-
-handlePrinterIgnoreChar:
+;
+; Item routines for handling IGNORE.
+; 
+handleIgnore:
                 bvs printDefaultPrinterIgnoreChar ;taken if *STATUS
-                bcs print1OptionalNumberHelp
-                beq resetPrinterIgnoreCharValue
-                jsr parseSingleNumberFromCommandLine
-                phx
-                lda #0
-                jsr setPrinterIgnoreCharValue
-                ply
+                bcs print1OptionalNumberHelp ; taken if *CONFIGURE help
+                beq setNoPrinterIgnoreChar ; taken if command line empty
+                jsr parseSingleNumberFromCommandLine ; parse value
+                phx                                  ; save value parsed
+                lda #0                               ; 0=use ignore char
+                jsr setUsePrinterIgnoreCharValue ; set flag
+                ply                           ; restore value parsed
                 ldx #CMOSBytes.printerIgnoreChar+cmosBytesOffset
-                bra jmpWriteRTCByte
+                bra jmpWriteRTCByte ; set ignore char value
 
-resetPrinterIgnoreCharValue:
-                lda #1
-setPrinterIgnoreCharValue:
-                ldx #configureTable.printerIgnoreCharMetadata-configureTable
+setNoPrinterIgnoreChar:
+                lda #1          ; 1=no ignore char
+setUsePrinterIgnoreCharValue:
+                ldx #configureTable.usePrinterIgnoreCharMetadata-configureTable
 braJmpSetConfigurationBitfield:
                 bra jmpSetConfigurationBitfield
 
 printDefaultPrinterIgnoreChar:
                 jsr readUsePrinterIgnoreChar
-                bcc gotPrinterIgnoreChar
+                bcc gotPrinterIgnoreChar ; taken if printer ignore char set
                 jsr alwaysPrintFollowingMessage
                 .text "No Ignore",13,0
                 rts
 
 gotPrinterIgnoreChar:
-                ldx #CMOSBytes.printerIgnoreChar+cmosBytesOffset
-                jsr readRTCByte
+                ldx #CMOSBytes.printerIgnoreChar+cmosBytesOffset ; actual ignore value
+                jsr readRTCByte                                  ; get actual ignore value
 braPrintDecimalByteAThenNewLine:
-                bra printDecimalByteAThenNewLine
+                bra printDecimalByteAThenNewLine ; print it
 
 ;-------------------------------------------------------------------------
 
@@ -528,7 +529,7 @@ bneBadCommandError:
 
 handleTV:
                 bvs printTVStatus ; taken if *STATUS
-                bcs printTVHelp   ; taken if printing *CONFIGURE help
+                bcs printTVHelp   ; taken if *CONFIGURE help
                 beq resetTVConfigurationValue ; taken if nothing on command line
                 jsr parseNumberFromString ; parse *TV offset value
                 bcc bccBadCommandError    ; taken if error
@@ -566,8 +567,6 @@ printTVStatus:
                 txa             ; X=interlace
                 bra braPrintDecimalByteAThenNewLine ; print interlace
 
-;-------------------------------------------------------------------------
-
 printTVHelp:
                 jsr alwaysPrintFollowingMessage
                 .text "[<D>[,<D>]]",13,0
@@ -579,6 +578,7 @@ printTVHelp:
 ; error, issue Bad command.
 ;
 ; Exit: A = value read
+;       X = value read
 
 parseSingleNumberFromCommandLine:
                 jsr parseNumberFromString
@@ -602,7 +602,7 @@ printStatusHeader:
                 jsr alwaysPrintFollowingMessage
                 .text "status:",13,0
 printItems:
-                sec             ; 
+                sec             ; print help
                 jsr printConfigureData
                 ply
                 plp
@@ -642,10 +642,10 @@ clearTSTAndReadConfigurationValue:
 readConfigurationValue: .block
                 php
                 phy
-                phx
-                jsr getRTCByteIndex ;
-                jsr readRTCByte
-                plx
+                phx                 ; save metadata offset
+                jsr getRTCByteIndex ; get actual location
+                jsr readRTCByte     ; read byte
+                plx                 ; restore metadata offset
                 jsr getShiftCount
                 bra shift
 
@@ -789,12 +789,14 @@ L8AD8:
 ;
 ; Entry:
 ;
-; C=0 to print values; C=1 to print help
+; C=0 to print one entry (*STATUS only); C=1 to print entire table (*STATUS full output, or *CONFIGURE help)
 ;
 ; V=0 if *CONFIGURE; V=1 if *STATUS
+;
+; A=metadata byte 1 for the entry of interest, if printing 1 entry
 ; 
 printConfigureData: .block
-                pha
+                pha             ; save item of interest
 
                 ; Y=current item
                 ; X=current item-1
@@ -810,11 +812,11 @@ loop:
                 beq done            ;all done if 0
                 bpl loop            ;keep going until end of name
                                      ;reached
-                bvc L8B08            ;taken if *CONFIGURE
+                bvc printEntry       ;taken if *CONFIGURE
 
                 ; A = metadata byte 0
                 and #$40
-                beq L8AFD       ;taken if V0 clear
+                beq L8AFD       ;taken if item with address
                 
                 lda configureTable+1,x ;A = metadata byte 1
                 bmi L8AFD              ;taken if N1 set
@@ -823,20 +825,21 @@ loop:
                 eor configureTable,x      ;eor with MatchValue
                 and #7                    ;A=0 if value matches MatchValue
                 bne next                  ;taken if value isn't MatchValue
-                dec a                     ;A=$ff
+                dec a                     ;A=$ff if value matches MatchValue
 
 L8AFD:
-                bcs L8B08       ;???
+                bcs printEntry  ;taken if printing entire table
 
-                ; not taken if V0 was clear. Taken if N1 was set or
-                ; value==MatchValue
+                ; if printing 1 entry, skip this one if N1 clear and
+                ; value!=MatchValue - i.e., this a flag and not the
+                ; current setting.
                 bpl next      
-                pla
-                pha
-                eor configureTable+1,x
-                bne next
+                pla             ; restore item of interest
+                pha             ; save item of interest
+                eor configureTable+1,x ; Z=1 if this is the item of interest
+                bne next               ; taken if not item of interest
 
-L8B08:
+printEntry:
                 php             ; save P
                 phx             ; save table X
                 bvc printOrdinaryItem ; taken if *CONFIGURE
@@ -844,8 +847,11 @@ L8B08:
                 ; it's *STATUS.
                 cpy #configureTable.ignore-configureTable
                 bne printOrdinaryItem ; taken if not the IGNORE option
+
+                ; if no ignore char, don't print the name. The routine
+                ; will print "No Ignore", and that's the whole line.
                 jsr readUsePrinterIgnoreChar ; get the ignore char
-                bcs L8B30                    ; taken if no ignore char
+                bcs printValue               ; taken if no ignore char
 
 printOrdinaryItem:
                 .if refreshVersion
@@ -853,13 +859,14 @@ printOrdinaryItem:
                 .else
                 ldx #9
                 .endif
-                jsr printConfigureTableString ; 
-                and #$40                      ; A=metadata byte 0
-                beq printSpaces       ;taken if V0 clear
+                jsr printConfigureTableString ; print name
+                and #$40                      ; extract V0
+                beq printSpaces ; if item with address, always print value
                 lda configureTable+1,y ; A=metadata byte 1
-                bmi printSpaces ;taken if N1 set
+                bmi printSpaces ;taken if this one has a value
 
-                ; V0 set, N1 clear = newline and next item
+                ; it's a flag item, with metadata - print newline and
+                ; next item.
                 jsr OSNEWL
                 bra next2
 
@@ -867,21 +874,22 @@ printSpacesLoop:
                 lda #' '
                 jsr OSWRCH
 
+                ; print spaces until at value column
 printSpaces:
                 dex
                 bpl printSpacesLoop
 
-L8B30:
+printValue:
                 ; reinstate old P, leaving stack X+P on stack
                 plx             ; restore table X
                 plp             ; restore P
                 php             ; save P
                 phx             ; save table X
-                jsr L8884
+                jsr printConfigureOrStatusValue
 
 next2:
-                plx
-                plp
+                plx             ; restore table X
+                plp             ; restore P
 
 next:
                 inx             ;point X just before next item
@@ -891,7 +899,7 @@ next:
                 bra loop
 
 done:
-                pla
+                pla             ; restore A
                 rts
                 .endblock
 
@@ -934,7 +942,7 @@ printConfigureTableChar:
                 pla             ;restore A (char to print)
                 iny             ;next byte in table
                 dex             ;
-                eor #$20
+                eor #$20        ; 
                 ora configureTable,y
                 and #%10100000
                 bne printConfigureTableString

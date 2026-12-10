@@ -252,7 +252,8 @@ am_:
                 .text "AM ",$ff
                 .endif
 
-                .cerror *-configureTable>=256,"configureTable is too large"
+configureTableUnusedSize=(configureTable+256)-*
+                .cerror configureTableUnusedSize<0,format("configureTable is too large: %d",configureTableUnusedSize)
 
                 ; Configure table ends. TODO: rearrange .endblock so
                 ; this is clearer - and follow through

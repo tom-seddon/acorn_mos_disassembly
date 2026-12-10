@@ -1,36 +1,67 @@
 #!/usr/bin/python3
-import sys,os,os.path
+import sys,os,os.path,argparse,re
+
+##########################################################################
+##########################################################################
+
+def fatal(msg):
+    sys.stderr.write(f'''FATAL: {msg}\n''')
+    sys.exit(1)
+
+##########################################################################
+##########################################################################
+
+def main2(options):
+    unused_re=re.compile(br'''^[0-9]+\s+=(?P<value>[0-9]+)\s+(?P<name>[a-zA-Z_][a-zA-Z0-9_]*)UnusedSize=''',re.MULTILINE)
+    
+    with open(options.input_path,'rb') as f: data=f.read()
+
+    unuseds={}
+    for m in re.finditer(unused_re,data):
+        value=int(m.group('value'))
+        name=m.group('name')
+        unuseds[name.decode('ascii')]=value
+
+    line=''
+    total=0
+
+    def add(key,optional=False):
+        nonlocal total,line
+        value=unuseds.get(key,None)
+        if value is None:
+            if not optional:
+                fatal(f'''{options.input_path}: value not found for: {key}''')
+        else:
+            del unuseds[key]
+            total+=value
+            if len(line)>0: line+='; '
+            line+='%s: %d'%(key,value)
+
+    add('utils')
+    add('mos')
+    add('io',optional=True)
+
+    print('%s: %d (%s)'%(
+        os.path.splitext(os.path.basename(options.input_path))[0],
+        total,
+        line))
+
+    if options.full:
+        for key in sorted(unuseds.keys()):
+            print('    %s: %d'%(key,unuseds[key]))
+
+##########################################################################
+##########################################################################
 
 def main(argv):
-    with open(argv[0],'rb') as f: data=f.read()
+    parser=argparse.ArgumentParser()
 
-    def find(s,optional=False):
-        i=data.find(s)
-        if optional and i<0: return None
-        assert i>=0,s
+    parser.add_argument('input_path',metavar='FILE',help='''read listing file from %(metavar)s''')
+    parser.add_argument('--full',action='store_true',help='''print full list of all UnusedSize values''')
 
-        while i>0 and data[i]!=ord('='): i-=1
-        assert i>0
-        i+=1
+    main2(parser.parse_args(argv))
 
-        j=i
-        while chr(data[j]).isdigit(): j+=1
-
-        return int(data[i:j])
-
-    mosn=find(b'mosUnusedSize')
-    utilsn=find(b'utilsUnusedSize')
-    ion=find(b'ioUnusedSize',optional=True)
-
-    line='%s: %d (utils: %d; MOS: %d'%(os.path.splitext(os.path.basename(argv[0]))[0],
-                                       utilsn+mosn+(ion or 0),
-                                       utilsn,
-                                       mosn)
-
-    if ion is not None: line+='; I/O: %d'%ion
-
-    line+=')'
-                                       
-    print(line)
+##########################################################################
+##########################################################################
 
 if __name__=='__main__': main(sys.argv[1:])

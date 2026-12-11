@@ -108,39 +108,52 @@ maskWidth=countLS0s(~unshiftedMask)
 ;-------------------------------------------------------------------------
 
                 .if refreshVersion
-; Records offsets in configureTable of the metadata for items with a
-; so-called high index - i.e., past the normally encodable range. It's
-; a 4-bit field so an additional offset of 16 is added in these cases.
-highIndexItemMetadataOffsetsList:=[]
+; Records cmosByteIndex values actually used by itemMetadata entries.
+; Then store the index into this table, rather than the actual value.
+usedCMOSByteIndexes:=[]
                 .endif
 
 ; cmosByteIndex is an index into CMOS RAM - i.e., one of the values
 ; from the CMOSBytes struct.
 ;
 ; (this naming does need a pass.)
-
 itemMetadata: .macro topMask,cmosByteIndex,mask,matchValue,n1
 
                 .cerror *<configureTable||*>=configureTable+size(configureTable),"itemMetadata is only valid as part of configureTable"
 
-indexOffset:=metadataRTCByteIndexOffset
-
-                .cerror (\cmosByteIndex)<indexOffset
-                .if refreshVersion
-                .if (\cmosByteIndex)>=indexOffset+16
-indexOffset:=indexOffset+16
-highIndexItemMetadataOffsetsList..=[*-configureTable]
-                .endif
-                .endif
-                .cerror (\cmosByteIndex)>=indexOffset+16
                 .cerror (\cmosByteIndex)>=30
+
+; form offset - the actual value for the Offset field in the metadata.
+                .if refreshVersion
+
+offset:=-1
+                .for _i=0,_i<len(usedCMOSByteIndexes),_i+=1
+                .if usedCMOSByteIndexes[_i]==(\cmosByteIndex)
+offset:=_i
+                .break
+                .endif
+                .endfor
+
+                .if offset<0
+                .cerror len(usedCMOSByteIndexes)>15
+offset:=len(usedCMOSByteIndexes)
+usedCMOSByteIndexes..=[\cmosByteIndex]
+                .endif
+
+                .else
+
+                .cerror (\cmosByteIndex)<metadataRTCByteIndexOffset
+                .cerror (\cmosByteIndex)>=metadataRTCByteIndexOffset+16
+offset=(\cmosByteIndex)-metadataRTCByteIndexOffset
+                
+                .endif
                 .cerror !((\matchValue)>=0&&(\matchValue)<8)
                 .cerror (\mask)<0||(\mask)>256,format("Bad mask: $%02x",\mask)
 
 info: .itemMaskInfo (\mask)
 
                 .byte (\topMask)|((info.maskWidth-1)<<3)|(\matchValue)
-                .byte ((\n1)?$80:$00)|((\cmosByteIndex-(indexOffset))<<3)|info.shift
+                .byte ((\n1)?$80:$00)|(offset<<3)|info.shift
                 .endmacro
 
 itemWithMetadata: .macro name,cmosByteIndex,mask,matchValue,n1
@@ -1030,66 +1043,26 @@ unknownCONFIGOrStatus:
 ; Preserves: Y
 
 getRTCByteIndex: .proc
-                .if refreshVersion
-                .if len(highIndexItemMetadataOffsetsList)>0
-                
-                ; Set V flag according to whether this item has a high
-                ; index.
-                ;
-                ; This approach: 16 bytes here + 4 bytes later + 1
-                ; byte per entry in the table = 20+n bytes
-                ;
-                ; Inlined cpx#: 4 bytes per offset + adc#16 + clc =
-                ; 3+4n bytes
-                ;
-                ; 3+4n>=20+n; 4n>=17+n; 3n>=17; n>=17/3; n>=5.666 -
-                ; you need 6 items for the generic code to be shorter.
-                .cwarn len(highIndexItemMetadataOffsetsList)>=6,"time to reconsider..."
-                
-;                 txa             ; A=offset
-;                 clv             ; V=0 - item not found
-;                 ldx #len(highIndexItemMetadataOffsetsList)-1
-; loop:
-;                 cmp highIndexMetadataOffsets,x
-;                 bne +
-;                 bit valueFF     ; V=1 - item found
-; +
-;                 dex
-;                 bpl loop
-;                 tax             ; X=offset again
-                 .endif
-                .endif
-
                 lda configureTable+1,x
                 and #%01111000
                 lsr a
                 lsr a
                 lsr a           ; C=0
-                ; .if refreshVersion&&len(highIndexItemMetadataOffsetsList)>0
-                ; bvc +           ; taken if not high index
-                ; adc #16         ; add high index offset
-                ; ; C=0
-                ; .endif
+
                 .if refreshVersion
-                .if len(highIndexItemMetadataOffsetsList)>0
-                .for _i=0,_i<len(highIndexItemMetadataOffsetsList),_i+=1
-                cpx #highIndexItemMetadataOffsetsList[_i]
-                .if _i<len(highIndexItemMetadataOffsetsList)-1
-                beq isHighIndexOffset
-                .endif
-                .endfor
-                bne addOffset
-isHighIndexOffset:
-                adc #16-1       ; -1 as C=1 at this point
-addOffset:
-                clc
-                .endif
-                .endif
+                tax
+                lda cmosByteIndexes,x
+                .else
                 ; this is the actual RTC byte index, so include the
                 ; CMOS bytes offset in the value.
                 adc #cmosBytesOffset+metadataRTCByteIndexOffset
+                .endif
                 tax
                 rts
+
+                .if refreshVersion
+cmosByteIndexes: .byte usedCMOSByteIndexes+cmosBytesOffset
+                .endif
                 .endproc
 
 ;-------------------------------------------------------------------------

@@ -1022,4 +1022,61 @@ final one too.
 The ROM doesn't need a Tube relocation address. The transfer and
 execution will be handled manually.
 
+* CMOS stuff
+
+There's not 16 actual offsets used in the table, so rather than the
+current arrangement (special case the ones for bytes 21 and up), could
+store a table index in the metadata and use that to look up the actual
+offset.
+
+(Cd = CMOSBytes offset; Rd = RTC register offset; U? = my guess
+whether it's used; 3.20 (etc.) = actual usage)
+
+| Name                    | Cd | Rd | U? | 3.20 | 3.50 | 5.10 |
+|-------------------------+----+----+----+------+------+------|
+| defaultROMs             | 05 | 13 |    | y    | y    | y    |
+| insertedROMs            | 06 | 14 | n  |      |      |      |
+| insertedROMs+1          | 07 | 15 | n  |      |      |      |
+| editROMByte             | 08 | 16 | n  |      |      |      |
+| telecommsByte           | 09 | 17 | n  |      |      |      |
+| defaults0               | 0a | 18 |    | y    | y    | y    |
+| defaults1               | 0b | 19 |    | y    | y    | y    |
+| keyboardAutoRepeatDelay | 0c | 1a |    | y    | y    | y    |
+| keyboardAutoRepeatRate  | 0d | 1b |    | y    | y    | y    |
+| printerIgnoreChar       | 0e | 1c | n  |      |      |      |
+| defaults2               | 0f | 1d |    | y    | y    | y    |
+| defaults3:              | 10 | 1e |    | y    | y    | y    |
+| unknown11               | 11 | 1f | n  |      |      |      |
+| joystick                | 12 | 20 |    |      |      | y    |
+| country                 | 13 | 21 |    |      |      |      |
+| defaults4               | 14 | 22 |    | y    | y    |      |
+|-------------------------+----+----+----+------+------+------|
+| defaults5               | 15 | 23 |    | y    | y    | y    |
+
+Changes to =getRTCByteIndex=, where this stuff is dealt with:
+
+- -11 bytes: the current high index item handling
+- -2 bytes: the adc #cmosBytesOffset+metadataRTCByteIndexOffset can be
+  folded into the table
+- +4 bytes: =tax= =lda offsetByIndex,x=
+- +11 bytes: offset table
+
+So that's 2 bytes more, but it'll represent an improvement once the
+boot wait entry is added. That will use defaults5, and so it will
+reuse the existing defaults5 table entry - whereas with the old
+approach, each high index metadata item always adds 4 bytes to the
+high index item handling.
+
+And then, given not all MOS versions use every entry, the offset table
+will be shorter than the 11 assumed. (And the 11 was an overestimate
+anyway! Because =country= is 5.11 only... though it may yet make an
+appearance, I suppose.)
+
+** `printConfigureData`
+
+*STATUS LOUD - V=1 C=0
+*STATUS - V=1 C=1 
+*CONFIGURE - V=0 C=1
+*CONFIGURE LOUD - not called
+
 * eof.

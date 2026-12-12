@@ -8733,9 +8733,19 @@ osrdchLoop:
                 ldx inputSource
                 .endif
                 jsr readFromEconetOrSoftKeyOrInputBufferA ;handle Econet/soft key stuff???
+
+                ; Try not to change this bit of code, as it's what
+                ; jsbeeb searches for to determine the OSRDCH idle
+                ; loop address:
+                ;
+                ; 90 xx    BCC xxxx
+                ; 24 e6    BIT readCharacterTimedFlag
+                ; 10       BPL
+                
                 bcc osrdchDone
                 bit readCharacterTimedFlag
                 bpl osrdchLoop     ;taken if no timeout - keep looping
+
                 lda inkeyTimeoutCounter+1
                 ora inkeyTimeoutCounter+0
                 bne osrdchLoop     ;taken if timeout not timed out yet

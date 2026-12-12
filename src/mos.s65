@@ -7389,6 +7389,11 @@ isROMValid: .proc ;e3f7
 ; End of STARTUP code
 ; ===================
 LE40E:
+                .if refreshVersion
+                ; Memory is definitely in a soft BREAK-friendly state,
+                ; so reset the memory clear to its default value.
+                stz breakAndESCAPEEffect
+                .endif
                 sec                      ; Call Break Intercept Vector
                 jsr osbyte247EntryPoint
                 ldx #romServiceCallInformReset

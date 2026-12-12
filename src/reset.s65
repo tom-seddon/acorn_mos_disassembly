@@ -112,6 +112,13 @@ LFC5A:
                 inc 1
                 ldy #$40
                 sty $d00
+                .if refreshVersion
+                ; either it's a power-on reset, or the memory clear
+                ; was requested - either way, setting the memory clear
+                ; flag is benign.
+                ldy #2
+                sty breakAndESCAPEEffect
+                .endif
                 ldy 1
                 cpy #$E0
                 tay
@@ -170,6 +177,11 @@ clearRAMPageLoop:
                 stx nmiEntryPoint ;restore the RTI previously written,
                                   ;as each iteration will potentially
                                   ;overwrite it
+                .if refreshVersion
+                ; (see above)
+                ldx #2
+                stx breakAndESCAPEEffect
+                .endif
                 ldx $01
                 cpx #$E0        ;hit the end of RAM?
                 bcc clearRAMPageLoop ;branch taken if still more to go
@@ -184,12 +196,20 @@ clearRAMPageLoop:
                 lda $fe2b
                 .endif
                 .endif
+                .if refreshVersion&&version>=350
+                ; don't repeat the check below! breakAndESCAPEEffect
+                ; still says to clear RAM.
+                bra clearedRAM
+                .endif
 nonPowerOnReset:
                 .if version>=350
                 lda breakAndESCAPEEffect
                 lsr a
                 dec a
                 beq startClearRAM
+                .if refreshVersion
+clearedRAM:
+                .endif
                 .endif
                 lda #<emptyCommandLine
                 sta hazel.commandLinePointer+0
@@ -352,6 +372,11 @@ initializeZeroPageLoop:
                 jsr selectUtilsROM
                 .endif
 
+                .if refreshVersion
+                lda breakAndESCAPEEffect
+                pha
+                .endif
+
                 lda lastBREAKType
                 bne L813D                    ;taken if not soft BREAK
 
@@ -406,6 +431,10 @@ L8155:
                 .endif
 
 L8164:
+                .if refreshVersion
+                pla
+                sta breakAndESCAPEEffect
+                .endif
                 .if useTableDrivenConfigure
                 ldx #cmosBytesOffset+CMOSBytes.defaults1
                 .if version==350

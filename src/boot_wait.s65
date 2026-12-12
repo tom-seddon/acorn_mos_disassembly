@@ -43,15 +43,14 @@ loop1:
 ; set LED states.
 ;
 ; Since this stuff follows a power-on reset, the initial value of
-; bootWaitLEDState will be $00. So, eor first, and use that, so the
-; startup state will be LEDs lit.
+; bootWaitLEDState will be $00.
                 lda bootWaitLEDState
-                eor #8
-                sta bootWaitLEDState
                 ora #7          ; caps lock LED
                 sta systemVIA.orb
                 eor #7^6        ; shift lock LED
                 sta systemVIA.orb
+                eor #8|7^6      ; toggle LED state and clear bits 0-2
+                sta bootWaitLEDState
                 
 ; Number of iterations of the inner loops to run to add up to ~1
 ; second. loop3 is 1279 cycles.

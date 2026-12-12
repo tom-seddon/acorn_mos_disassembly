@@ -11207,7 +11207,17 @@ osbyte03:
                 lda #printerDriverFX3
                 jsr callPrinterDriver
                 plx
-                lda #$03
+                lda #$03            ; reinstate the 3 (since OSBYTE 3)
+
+                ; I don't know if this is necessary?
+                ; 
+                ; Presumably the thinking is that because this will
+                ; end up calling the generic MOS variable read/write
+                ; OSBYTE routine, set Y to $00 so as to write.
+                ;
+                ; But osbyteA6 (where this ultimately ends up) ignores
+                ; the Y register. It gets the relevant value from
+                ; originalY.
                 ldy #$00
                 bra osbyte04
 
@@ -11248,10 +11258,13 @@ LF0CC:
 
                 ; fall through to standard MOS variable handling,
                 ; affecting printerDriverType
+                .cerror *!=osbyte01
 
 ;-------------------------------------------------------------------------
 ;
 ; OSBYTE 1 (&01) Write user flag [MasRef D.2-18]
+;
+; (also reached from OSBYTE 5 (&05))
 ;
 osbyte01: .block
 ; Magic value that turns 1 into the OSBYTE number for the user flag.
@@ -11266,25 +11279,32 @@ magic=firstMOSVariableOSBYTE+(userFlag-mosVariables)-1
 ;
 osbyte0C:
                 beq resetKeyRepeat    ;taken if X=0
-
+                .cerror *!=osbyte0B
+                
 ;-------------------------------------------------------------------------
 ;
 ; OSBYTE 11 (&0B) Write keyboard auto-repeat delay [MasRef D.2-22]
 ;
 osbyte0B:
                 adc #firstMOSVariableOSBYTE+(keyboardAutoRepeatDelay-mosVariables)+$b
-
+                
                 ;if osbyte0C, A=$db
                 ;if osbyteOD, A=$dc
-
+                .cerror *!=osbyte04
+                
 ;-------------------------------------------------------------------------
 ;
 ; OSBYTE 4 (&04) Enable/disable cursor editing [MasRef D.2-19]
-;
+; 
 osbyte04:
                 clc
                 adc #firstMOSVariableOSBYTE+(editKeysMode-mosVariables)-4 ;-4 because OSBYTE 4
 
+                ; if originally OSBYTE 3 (&03) Specify output stream
+                ; [MasRef D.2-19], it's now OSBYTE 236 (&EC)
+                ; Read/write character destination status [MasRef
+                ; D.2-77].
+                ; 
                 ;if originally OSBYTE 4 (&04) Enable/disable cursor
                 ;editing [MasRef D.2-19], it's now OSBYTE 237 (&ED)
                 ;Read/write cursor editing status [MasRef D.2-77].
@@ -11301,10 +11321,12 @@ osbyte04:
 
 osbyteA6X:
                 stx originalX
+                .cerror *!=osbyteA6
 
 ;-------------------------------------------------------------------------
 ;
 ; OSBYTE 166 (&A6) Read start address of MOS variables [MasRef D.2-50]
+; 
 ;
 osbyteA6:
                 tay             ;

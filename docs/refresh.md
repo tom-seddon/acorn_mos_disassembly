@@ -99,23 +99,55 @@ Typical cases you'll see this:
 - after using 3rd party tools designed for the B/B+ that temporarily
   disable ROMs by modifying the ROM information table
 
-## Tube power-on boot delay (3.20/3.50 only)
+## power-on boot wait time
 
-The MOS can wait longer on initial power up for the 2nd processor to
-become ready, to accomodate PiTube startup time when it's powered by
-the Master PSU (as is the case if fitted internally).
+The MOS can be configured to delay for some number of seconds on
+initial power up, to wait for hardware to become ready. (This is
+intended for use with internal Raspberry Pi-based addons powered by
+the Master's PSU, to accommodate the Pi bootup time.)
+
+Use `*CONFIGURE WAIT <n>` to set this value. `<n>` is a value from 0
+to 15 inclusive, approximately the number of seconds to wait for. The
+required wait time depends on your setup, so you'll have to experiment
+to find the right value.
+
+While the wait is ongoing, the Caps Lock and Shift Lock LEDs will
+flash.
+
+This delay is intended to apply to power-on resets only, but please
+note that it's not possible to detect this case perfectly. Software
+can induce what appears to be a power-on reset, whether by accident or
+design, and when that happens you'll see the delay too.
+
+## power-on boot tube wait time (3.20/3.50 only)
+
+The MOS can be configured to delay for up to some number of seconds on
+initial power up, to wait for the 2nd processor to become ready. (This
+is intended for use with a PiTube that's powered by the Master PSU, as
+is the case if fitted internally, to accomodate the Pi bootup time.)
 
 Use `*CONFIGURE TUBEWAIT <n>` to set this value. `<n>` is a value from
 0 to 15 inclusive, approximately the maximum number of seconds to wait
-for. The wait time depends on the type of Pi, so you'll have to
-experiment to find the right value for your setup. 
+for. The required wait time depends on your setup, so you'll have to
+experiment to find the right value.
 
-(This is a maximum; if it becomes ready sooner, the 2nd processor will
-be detected then. But if the configured 2nd processor isn't connected,
-you'll be waiting for the full period.)
+This setting is like `WAIT` in some respects:
 
-The delay is ignored when `*CONFIGURE NOTUBE`, and always applies to
-power-on reest only.
+- while the wait is ongoing, the Caps Lock and Shift Lock LEDs will
+  flash
+- the wait applies to power-on reset only (and see the caveats above)
+
+This setting is unlike `WAIT` in other respects, which is why it's
+separate:
+
+- the specified time is a maximum; as soon as the 2nd processor
+  becomes ready, it will be detected
+- the timeout only applies if the `TUBE` option is set
+
+If you have both `WAIT` and `TUBEWAIT` set: the `WAIT` delay comes
+first. Then, if the `TUBE` option is set, any `TUBEWAIT` delay - which
+may finish early, if the second processor becomes ready in time.
+You'll have to experiment to find the best values for your setup.
 
 ## retain sideways RAM on power-on reset (3.50/5.10 only)
 
@@ -194,10 +226,17 @@ want.)
 
 ## H (under development)
 
-* 3.50H, 5.10H: fix `*ROMS` producing bogus output (of one kind of
+* 3.50H, 5.10H: fix `*ROMS` producing bogus results (of one kind of
   another) if it encounters an EEPROM
-* 5.10H: add `SRWIPE`/`NOSRWIPE` configuration options
-* 3.50H, 5.10H: improve `*CONFIGURE` defaults
+* 5.10H: add `SRWIPE`/`NOSRWIPE` configuration options, so it's now
+  the same as 3.50H
+* 3.50H, 5.10H: improve configuration option defaults
+* All: add `WAIT` configuration option, to accommodate hardware
+  startup time
+* 3.20H, 3.50H: remove on-screen display when using the `TUBEWAIT`
+  configuration option. The state is now indicated by flashing Caps
+  Lock/Shift Lock LEDs (it's a long story...)
+* All: tweak some of the `*STATUS` wording to save a few bytes
 
 ## G
 

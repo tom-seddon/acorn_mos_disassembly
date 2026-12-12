@@ -233,6 +233,9 @@ tubeWait: .itemWithMetadata "TubeWait",CMOSBytes.defaults4,CMOSBytes.defaults4.t
                 .itemWithMetadata "Stick",CMOSBytes.joystick,CMOSBytes.joystick.stickMask,0,true                ; (b0-b3) Proportional rate 0-7. Values 1-7 set acceleration rate Zero means default rate of 3. 
                 .endif
                 .itemWithAddress "TV",handleTV
+                .if refreshVersion
+wait: .itemWithMetadata "Wait",CMOSBytes.defaults5,CMOSBytes.defaults5.powerOnDelayMask<<CMOSBytes.defaults5.powerOnDelayShift,0,true
+                .endif
                 ; Terminator for data-driven table
                 .byte 0
 
@@ -252,11 +255,25 @@ tvMetadata:
 
                 
                 ; Text snippets.
+                .if refreshVersion
+
+                ; Configure table space is super tight in MOS 3.50r,
+                ; and this makes a useful difference.
+                .if includeTubeSupport
+ternal:
+                .text "t"
+                .endif
+ectory:
+                .text ".",$ff
+                
+                .else                
 ectory:
                 .text "ectory",$ff
                 .if includeTubeSupport
 ternal:
                 .text "ternal",$ff
+                .endif
+                
                 .endif
 ift:
                 .text "ift",$ff

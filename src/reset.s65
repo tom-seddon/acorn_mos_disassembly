@@ -856,13 +856,18 @@ softReset:
                 jsr osbyte247EntryPoint
                 .endif
                 lda lastBREAKType
-                beq L829D
+                beq L829D       ; taken if soft BREAK
                 .if version==400
                 jsr LEBBF
                 .else
                 jsr LEDD0
                 .endif
 L829D:
+                .if refreshVersion
+                ldy #bootWaitGeneralWait
+                jsr bootWait
+                .endif
+
                 .if includeTubeSupport
                 .if version==350
                 jsr clearTSTAndReadDefaults2
@@ -897,7 +902,8 @@ L829D:
                 .endif
 L82B4:
                 .if refreshVersion
-                jsr timedIsSecondProcessorPresent
+                ldy #bootWaitTubeWait
+                jsr bootWait
                 .else
                 jsr isSecondProcessorPresent
                 .endif

@@ -269,7 +269,9 @@ systemVIA: .dstruct VIA
 userVIA: .dstruct VIA
                 .endv
 
-                .if includeTubeSupport
+; There's no includeTubeSupport check for this Tube stuff, as it's
+; used by a bit of code that's included in MOS 5.xx, even though MOS
+; 5.xx doesn't support the Tube.
                 .virtual $fee0
 tube: .block
 ; Parasite to Host: Carries the OSWRCH call. Data register is a FIFO
@@ -341,7 +343,6 @@ data4:
                 .fill 1
                 .bend
                 .endvirtual
-                .endif
 
 RTC: .struct
 seconds: .fill 1

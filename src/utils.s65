@@ -7078,6 +7078,10 @@ terminalROM=utilsROM
                 .include "ext.s65"
                 .endif
 
+                .if refreshVersion
+                .include "boot_wait.s65"
+                .endif
+
 ;-------------------------------------------------------------------------
 
 ; Unused space

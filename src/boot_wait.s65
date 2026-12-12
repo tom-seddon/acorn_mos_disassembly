@@ -1,0 +1,110 @@
+;-------------------------------------------------------------------------
+;
+; Do a boot-time wait: either the general wait (which must always time
+; out), or the Tube wait (which can finish early if the second
+; processor becomes apparently available).
+;
+; Maybe it's questionable having both waits.
+;
+; Entry:
+;
+; Y=wait type: 0=general wait, 1=Tube wait
+;
+; Exit conditions:
+;
+; General wait: none
+; Tube wait: C=0 = no Tube
+;            C=1 = Tube
+
+bootWaitGeneralWait=0
+                .if includeTubeSupport
+bootWaitTubeWait=1
+                .endif
+                
+bootWait: .proc
+                .if version==350
+                jsr withTSTClear
+                .endif
+
+                ; The boot waits apply to power-on reset only.
+                lda lastBREAKType
+                .cerror lastBREAKType.powerOn!=1
+                dec a
+                bne done
+
+                ; Get the boot wait time of interest.
+                ldx configureTableOffsets,y
+                jsr readConfigurationValue
+                sta bootWaitSeconds
+                bra next
+
+loop1:
+
+; set LED states.
+;
+; Since this stuff follows a power-on reset, the initial value of
+; bootWaitLEDState will be $00. So, eor first, and use that, so the
+; startup state will be LEDs lit.
+                lda bootWaitLEDState
+                eor #8
+                sta bootWaitLEDState
+                ora #7          ; caps lock LED
+                sta systemVIA.orb
+                eor #7^6        ; shift lock LED
+                sta systemVIA.orb
+                
+; Number of iterations of the inner loops to run to add up to ~1
+; second. loop3 is 1279 cycles, so (* 1500 1279) = 1918500 - close
+; enough.
+num_iterations=1500
+
+                lda #<-num_iterations
+                sta bootWaitCounter+0
+                lda #>-num_iterations
+                sta bootWaitCounter+1
+
+loop2:
+                ldx #0
+loop3:
+                ; (+ (* 2 256) (+ (* 255 3) 2)) 1279
+                inx             ; +2*256
+                bne loop3   ; +255*3+2
+
+                jsr isSecondProcessorPresent2
+                lda #0
+                rol a     ; A=%0000000P (P=1 if 2nd processor present)
+                .if includeTubeSupport
+                cpy #bootWaitTubeWait ; C=1 if Tube wait
+                .else
+                clc             ; it's not a Tube wait
+                .endif
+                rol a     ; A=%000000PT (T=1 if Tube wait)
+                cmp #3          ; check for P=1 and T=1
+                beq tubeFound
+
+                inc bootWaitCounter+0
+                bne loop2
+
+                inc bootWaitCounter+1
+                bne loop2
+
+next:
+                dec bootWaitSeconds
+                bpl loop1
+
+done:
+                ; Time out. Do a second processor check, in case this
+                ; is the tube wait.
+                jmp isSecondProcessorPresent2
+
+tubeFound:
+                sec
+                rts
+
+configureTableOffsets:
+                .byte configureTable.wait.metadata-configureTable
+                .if includeTubeSupport
+                .byte configureTable.tubeWait.metadata-configureTable
+                .endif
+                .endproc
+                

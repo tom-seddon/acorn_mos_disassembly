@@ -1635,14 +1635,21 @@ ellipseCountHeight=$884d
 
 ;-------------------------------------------------------------------------
 
-                .if includeTubeSupport
                 
                 .if refreshVersion
                 .virtual $00
-tubePowerOnDelayCounter1: .fill 1
-tubePowerOnDelayCounter2: .fill 1
+bootWaitCounter: .fill 2
+bootWaitSeconds: .fill 1
+; this value is never explicitly reset, but that's OK, because the
+; boot waits only occur after a power-on reset, following the memory
+; clear. So the value starts out 0.
+bootWaitLEDState: .fill 1
                 .endvirtual
                 .endif
+
+;-------------------------------------------------------------------------
+
+                .if includeTubeSupport
                 
                 .virtual $00
                 .union
@@ -1960,6 +1967,8 @@ defaults5: .block
                 .if version>=350
 noWipeSWR=1
                 .endif
+powerOnDelayMask=15
+powerOnDelayShift=4
                 .endblock
                 .endif
                 

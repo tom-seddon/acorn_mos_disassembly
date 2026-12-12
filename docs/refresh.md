@@ -237,6 +237,8 @@ want.)
   configuration option. The state is now indicated by flashing Caps
   Lock/Shift Lock LEDs (it's a long story...)
 * All: tweak some of the `*STATUS` wording to save a few bytes
+* All: fix possible startup issues if startup memory clear (due to
+  power-on reset or `*FX200 2`) is interrupted by pressing BREAK
 
 ## G
 

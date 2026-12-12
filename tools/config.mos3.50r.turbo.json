@@ -1,0 +1,14 @@
+[
+    {
+        "method":"config",
+        "params":{
+            "base_default_config":"Master Turbo (MOS 3.50)",
+	    "os_rom":{
+		"contents":{
+		    "path":"build/350r/350r.bin"
+		},
+		"os_rom_type":"MegaROM"
+	    }
+        }
+    }
+]

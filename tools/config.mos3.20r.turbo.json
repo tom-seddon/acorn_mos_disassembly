@@ -1,0 +1,14 @@
+[
+    {
+        "method":"config",
+        "params":{
+            "base_default_config":"Master Turbo (MOS 3.20)",
+	    "os_rom":{
+		"contents":{
+		    "path":"build/320r/320r.bin"
+		},
+		"os_rom_type":"MegaROM"
+	    }
+        }
+    }
+]

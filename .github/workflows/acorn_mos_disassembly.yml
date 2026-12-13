@@ -1,0 +1,20 @@
+name: Build acorn_mos_disassembly release
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - run: make github_ci_prerequisites
+      - run: make github_ci "TASSCMD=$HOME/tass64-code/64tass"
+      - run: make github_ci_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          

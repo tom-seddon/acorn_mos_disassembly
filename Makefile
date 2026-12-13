@@ -201,7 +201,7 @@ github_ci_prerequisites:
 	sudo apt-get update
 	sudo apt-get install -y subversion
 	svn checkout -r 3120 https://svn.code.sf.net/p/tass64/code/trunk "$(HOME)/tass64-code"
-	cd "$(HOME)/tass64-code" && make -j$(nproc)
+	cd "$(HOME)/tass64-code" && make -j$(shell nproc)
 
 # for use on Linux - but it works well enough for testing on my Mac.
 .PHONY:github_ci

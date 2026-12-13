@@ -175,29 +175,26 @@ _dist_copy:
 ##########################################################################
 
 CI_RELEASE_NAME?=$(error must set CI_RELEASE_NAME)
-CI_LST_ARCHIVE?=$(error must set CI_LST_ARCHIVE)
-CI_NT_ARCHIVE?=$(error must set CI_NT_ARCHIVE)
+CI_LST_ARCHIVE=$(BUILD)/acorn-mos-disassembly-lst.$(CI_RELEASE_NAME).zip
+CI_NT_ARCHIVE=$(BUILD)/acorn-mos-320nt-350nt.$(CI_RELEASE_NAME).zip
 
-# this only needs to be portable to POSIX-type systems, so
-# Windows-friendliness is a bit half-arsed. It does work on my laptop.
-.PHONY:ci
-ci:
-	$(MAKE) clean
-	$(MAKE) VERBOSE=1 MUST_MATCH=1 "TASSCMD=$(TASSCMD)"
+# # this only needs to be portable to POSIX-type systems, so
+# # Windows-friendliness is a bit half-arsed. It does work on my laptop.
+# .PHONY:ci
+# ci:
+# 	$(MAKE) clean
+# 	$(MAKE) VERBOSE=1 MUST_MATCH=1 "TASSCMD=$(TASSCMD)"
 
-# Orginal versions
-	zip -9j "$(CI_LST_ARCHIVE)" "docs/README.txt" "build/mos320.lst" "build/mos500.lst" "build/mos510.lst" "build/mos511.lst" "build/mos400.lst" "build/mosPC128S.lst" "build/mos350.lst" "build/mosCFA3000.lst" "build/mosautocue.lst" "build/mos329.lst"
+# # Orginal versions
+# 	zip -9j "$(CI_LST_ARCHIVE)" "docs/README.txt" "build/mos320.lst" "build/mos500.lst" "build/mos510.lst" "build/mos511.lst" "build/mos400.lst" "build/mosPC128S.lst" "build/mos350.lst" "build/mosCFA3000.lst" "build/mosautocue.lst" "build/mos329.lst"
 
-# NT versions
-	$(SHELLCMD) move "$(OTHER_350_ROMS_REL_NONE)" "build/350nt"
-	$(SHELLCMD) move "$(OTHER_350_ROMS_REL_DFS)" "build/350nt"
-	$(SHELLCMD) copy-file "build/basic.4r32.relocation.dat" "build/350nt"
-	$(SHELLCMD) copy-file "build/edit.1.50r.relocation.dat" "build/350nt"
-	cd build && zip -9r "../$(CI_NT_ARCHIVE)" 320nt 350nt
-	zip -9j "$(CI_NT_ARCHIVE)" "docs/README.txt" "build/mos320nt.lst" "build/mos350nt.lst"
-
-##########################################################################
-##########################################################################
+# # NT versions
+# 	$(SHELLCMD) move "$(OTHER_350_ROMS_REL_NONE)" "build/350nt"
+# 	$(SHELLCMD) move "$(OTHER_350_ROMS_REL_DFS)" "build/350nt"
+# 	$(SHELLCMD) copy-file "build/basic.4r32.relocation.dat" "build/350nt"
+# 	$(SHELLCMD) copy-file "build/edit.1.50r.relocation.dat" "build/350nt"
+# 	cd build && zip -9r "../$(CI_NT_ARCHIVE)" 320nt 350nt
+# 	zip -9j "$(CI_NT_ARCHIVE)" "docs/README.txt" "build/mos320nt.lst" "build/mos350nt.lst"
 
 .PHONY:github_ci_prerequisites
 github_ci_prerequisites:

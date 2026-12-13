@@ -13,6 +13,7 @@ jobs:
         with:
           submodules: recursive
       - run: make github_ci_prerequisites
+      - run: echo "CI_RELEASE_NAME=$(./submodules/shellcmd.py/shellcmd.py git-build-suffix)" >> "$(GITHUB_ENV)"
       - run: make github_ci "TASSCMD=$HOME/tass64-code/64tass"
       - run: make github_ci_release
         env:
